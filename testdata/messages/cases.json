@@ -1,0 +1,61 @@
+{
+  "cases": [
+    {
+      "name": "nested and recursive messages",
+      "type": "Outer",
+      "expect": "ok",
+      "json": {
+        "inner": { "x": -1, "y": 2 },
+        "deep": { "x": 3 },
+        "nodes": [
+          { "value": 1, "next": { "value": 2, "children": [] }, "children": [] },
+          { "value": 3, "children": [{ "value": 4, "children": [] }] }
+        ],
+        "lookup": {
+          "root": { "value": 0, "children": [] }
+        }
+      }
+    },
+    {
+      "name": "recursive null terminator",
+      "type": "Outer",
+      "expect": "ok",
+      "json": {
+        "inner": { "x": 0 },
+        "nodes": [{ "value": 9, "next": null, "children": [] }],
+        "lookup": {}
+      },
+      "canonical": {
+        "inner": { "x": 0 },
+        "nodes": [{ "value": 9, "children": [] }],
+        "lookup": {}
+      }
+    },
+    {
+      "name": "missing required field in a nested message is an error",
+      "type": "Outer",
+      "expect": "error",
+      "json": {
+        "inner": { "x": 0 },
+        "nodes": [{ "value": 1 }],
+        "lookup": {}
+      }
+    },
+    {
+      "name": "unknown members at every level are ignored",
+      "type": "Outer",
+      "expect": "ok",
+      "json": {
+        "inner": { "x": 0, "extra_inner": true },
+        "nodes": [{ "value": 1, "children": [], "extra_node": [1] }],
+        "lookup": {},
+        "extra_outer": "dropped"
+      },
+      "canonical": {
+        "inner": { "x": 0 },
+        "nodes": [{ "value": 1, "children": [] }],
+        "lookup": {}
+      }
+    }
+  ]
+}

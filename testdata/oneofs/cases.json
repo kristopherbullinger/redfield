@@ -1,0 +1,73 @@
+{
+  "cases": [
+    {
+      "name": "oneof variants encode as single-member objects",
+      "type": "Trip",
+      "expect": "ok",
+      "json": {
+        "to": { "zip": { "code": "90210" } },
+        "from": { "city": { "name": "NYC", "aliases": ["New York"] } },
+        "when": { "tags": ["summer"] }
+      }
+    },
+    {
+      "name": "null variant is present with a null value",
+      "type": "Trip",
+      "expect": "ok",
+      "json": {
+        "to": { "nothing": null },
+        "from": { "city": { "name": "NYC", "aliases": [] } }
+      }
+    },
+    {
+      "name": "absent Option oneof field is omitted",
+      "type": "Trip",
+      "expect": "ok",
+      "json": {
+        "to": { "zip": { "code": "10001" } },
+        "from": { "zip": { "code": "94105" } },
+        "when": null
+      },
+      "canonical": {
+        "to": { "zip": { "code": "10001" } },
+        "from": { "zip": { "code": "94105" } }
+      }
+    },
+    {
+      "name": "empty oneof object is an error",
+      "type": "Trip",
+      "expect": "error",
+      "json": {
+        "to": {},
+        "from": { "zip": { "code": "x" } }
+      }
+    },
+    {
+      "name": "oneof with more than one member is an error",
+      "type": "Trip",
+      "expect": "error",
+      "json": {
+        "to": { "zip": { "code": "x" }, "city": { "name": "y", "aliases": [] } },
+        "from": { "zip": { "code": "x" } }
+      }
+    },
+    {
+      "name": "unknown oneof variant name is an error",
+      "type": "Trip",
+      "expect": "error",
+      "json": {
+        "to": { "airport": { "code": "LAX" } },
+        "from": { "zip": { "code": "x" } }
+      }
+    },
+    {
+      "name": "null value for a non-null oneof variant is an error",
+      "type": "Trip",
+      "expect": "error",
+      "json": {
+        "to": { "zip": null },
+        "from": { "zip": { "code": "x" } }
+      }
+    }
+  ]
+}

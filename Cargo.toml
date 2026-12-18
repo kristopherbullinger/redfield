@@ -1,7 +1,12 @@
 [workspace]
 resolver = "2"
-members = [ "redfield",
-  "redfield-parse",
+members = [
   "redfield",
+  "redfield-parse",
+  "redfield-codegen",
+  "redfield-codegen-rust",
+  "redfield-codegen-go",
+  "redfield-codegen-python",
+  "redfield-codegen-typescript",
   "rdfc",
 ]

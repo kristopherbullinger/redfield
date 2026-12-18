@@ -1,0 +1,7 @@
+import dep;
+
+message Wrapper {
+	thing@1: dep.Thing,
+	items@2: List<dep.Thing>,
+	maybe@3: Option<dep.Thing>,
+}

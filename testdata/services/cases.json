@@ -1,0 +1,35 @@
+{
+  "cases": [
+    {
+      "name": "GET procedure input with Option fields",
+      "type": "GetWeather",
+      "expect": "ok",
+      "json": { "zipcode": "90210", "units": "metric", "days": 3 }
+    },
+    {
+      "name": "GET procedure input minimal",
+      "type": "GetWeather",
+      "expect": "ok",
+      "json": { "zipcode": "10001" }
+    },
+    {
+      "name": "service output message",
+      "type": "WeatherReport",
+      "expect": "ok",
+      "json": {
+        "zipcode": "90210",
+        "conditions": { "temp_f": 72.5, "precip_type": "Rain" },
+        "forecast": [
+          { "day": "mon", "high_f": 80, "low_f": 60 },
+          { "day": "tue", "high_f": 75, "low_f": 55 }
+        ]
+      }
+    },
+    {
+      "name": "POST procedure input",
+      "type": "SubmitFeedback",
+      "expect": "ok",
+      "json": { "zipcode": "90210", "comment": "great", "rating": 5 }
+    }
+  ]
+}

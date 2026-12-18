@@ -1,0 +1,19 @@
+{
+  "cases": [
+    {
+      "name": "namespaced types encode identically to local types",
+      "type": "Wrapper",
+      "expect": "ok",
+      "json": {
+        "thing": { "id": "42" },
+        "items": [{ "id": "7", "label": "seven" }],
+        "maybe": { "id": "9", "label": null }
+      },
+      "canonical": {
+        "thing": { "id": "42" },
+        "items": [{ "id": "7", "label": "seven" }],
+        "maybe": { "id": "9" }
+      }
+    }
+  ]
+}

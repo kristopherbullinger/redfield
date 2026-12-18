@@ -113,10 +113,13 @@ name = "rdfc"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "redfield",
+ "redfield-codegen",
+ "redfield-codegen-go",
+ "redfield-codegen-python",
+ "redfield-codegen-rust",
+ "redfield-codegen-typescript",
  "redfield-parse",
  "serde",
- "serde_json",
  "serde_yaml",
 ]
 
@@ -126,6 +129,45 @@ version = "0.1.0"
 dependencies = [
  "paste",
  "strum_macros",
+]
+
+[[package]]
+name = "redfield-codegen"
+version = "0.1.0"
+dependencies = [
+ "redfield-parse",
+]
+
+[[package]]
+name = "redfield-codegen-go"
+version = "0.1.0"
+dependencies = [
+ "redfield-codegen",
+ "redfield-parse",
+]
+
+[[package]]
+name = "redfield-codegen-python"
+version = "0.1.0"
+dependencies = [
+ "redfield-codegen",
+ "redfield-parse",
+]
+
+[[package]]
+name = "redfield-codegen-rust"
+version = "0.1.0"
+dependencies = [
+ "redfield-codegen",
+ "redfield-parse",
+]
+
+[[package]]
+name = "redfield-codegen-typescript"
+version = "0.1.0"
+dependencies = [
+ "redfield-codegen",
+ "redfield-parse",
 ]
 
 [[package]]

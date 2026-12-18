@@ -1,0 +1,8 @@
+[package]
+name = "redfield-codegen-typescript"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+redfield-codegen = { path = "../redfield-codegen" }
+redfield-parse = { path = "../redfield-parse" }

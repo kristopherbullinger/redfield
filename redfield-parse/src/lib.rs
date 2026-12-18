@@ -466,6 +466,19 @@ mod tests {
     }
 
     #[test]
+    fn testdata_corpus_parses() {
+        // every fixture schema in testdata/ must parse and resolve
+        let dir = std::path::Path::new("../testdata");
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let main = entry.unwrap().path().join("main.rdf");
+            if main.exists() {
+                parse_file(main.to_str().unwrap())
+                    .unwrap_or_else(|e| panic!("failed to parse {}: {}", main.display(), e));
+            }
+        }
+    }
+
+    #[test]
     fn container_types_parse() {
         static DOC: &str = r#"
             message Pet {

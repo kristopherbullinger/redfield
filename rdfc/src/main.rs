@@ -1,39 +1,9 @@
 use anyhow::Context;
-use std::process::{Command, Stdio};
-mod generate;
-
-#[derive(Debug, serde::Serialize)]
-struct CodeGenerationRequest {
-    filenames: Vec<String>,
-    documents: Vec<redfield_parse::Document>,
-}
-
-#[derive(Debug, serde::Deserialize)]
-struct Plugin {
-    command: String,
-    arguments: Vec<String>,
-}
-
-#[derive(Debug, serde::Deserialize)]
-struct CodeGenerationResponse {
-    filenames: Vec<String>,
-    contents: Vec<String>,
-}
 
 #[derive(Debug, serde::Deserialize)]
 struct Config {
     document: String,
-    plugins: Vec<Plugin>,
-}
-
-#[derive(Debug)]
-struct MissingInputFile;
-
-impl std::error::Error for MissingInputFile {}
-impl std::fmt::Display for MissingInputFile {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "missing input file argument")
-    }
+    targets: Vec<String>,
 }
 
 fn generate(cfg_file: Option<String>) -> Result<(), anyhow::Error> {
@@ -45,54 +15,43 @@ fn generate(cfg_file: Option<String>) -> Result<(), anyhow::Error> {
     // read inputs from file
     let f = std::fs::File::open(cfg_file)?;
     let cfg: Config = serde_yaml::from_reader(f)?;
-    // parse document
+    // parse document and its dependencies
     let (filenames, documents) = redfield_parse::parse_file(cfg.document)?;
-    // generate codegen request
-    let cgr = CodeGenerationRequest {
-        filenames,
-        documents,
-    };
-    let codegen_req = serde_json::to_string(&cgr).context("failed to encode codegen request")?;
-    let len: u32 = codegen_req.len().try_into().unwrap();
-    for plugin in cfg.plugins {
-        // call each plugin with request
-        let mut cmd = Command::new(&plugin.command);
-        cmd.stdin(Stdio::piped()).stdout(Stdio::piped());
-        for arg in plugin.arguments {
-            cmd.arg(arg);
-        }
-        let mut child = cmd.spawn().context("failed to spawn child process")?;
-        let mut stdin = child.stdin.take().context("missing child process stdin")?;
-        let mut stdout = child
-            .stdout
-            .take()
-            .context("missing child process stdout")?;
-        std::io::Write::write_all(&mut stdin, &len.to_le_bytes())
-            .context("failed to write to child stdin")?;
-        std::io::Write::write_all(&mut stdin, codegen_req.as_bytes())
-            .context("failed to write to child stdin")?;
-        let mut buf = [0u8; 4];
-        std::io::Read::read_exact(&mut stdout, &mut buf)
-            .context("failed to read from child stdout")?;
-        let len = u32::from_le_bytes(buf);
-        let reader = std::io::Read::take(stdout, len as u64);
-        let CodeGenerationResponse {
-            filenames,
-            contents,
-        } = serde_json::from_reader(reader).context("failed to read or parse plugin response")?;
-        child.wait().context("child process failed")?;
-        // process the response
-        for (fname, content) in std::iter::zip(filenames, contents) {
-            let mut f = std::fs::OpenOptions::new()
-                .create(true)
-                .write(true)
-                .open(fname)
-                .context("failed to open or create generated file")?;
-            std::io::Write::write_all(&mut f, content.as_bytes())
-                .context("failed to write to generated file")?;
+    // run each requested code generator
+    for target in &cfg.targets {
+        let files = generate_for_target(target, &filenames, &documents)
+            .with_context(|| format!("code generation failed for target `{}`", target))?;
+        for file in files {
+            if let Some(parent) = std::path::Path::new(&file.filename).parent() {
+                if !parent.as_os_str().is_empty() {
+                    std::fs::create_dir_all(parent)
+                        .with_context(|| format!("failed to create directory `{}`", parent.display()))?;
+                }
+            }
+            std::fs::write(&file.filename, &file.contents)
+                .with_context(|| format!("failed to write `{}`", file.filename))?;
         }
     }
     Ok(())
+}
+
+fn generate_for_target(
+    target: &str,
+    filenames: &[String],
+    documents: &[redfield_parse::Document],
+) -> Result<Vec<redfield_codegen::OutputFile>, anyhow::Error> {
+    match target {
+        "rust" => Ok(redfield_codegen_rust::generate(filenames, documents)),
+        "go" => Ok(redfield_codegen_go::generate(filenames, documents)),
+        "python" => Ok(redfield_codegen_python::generate(filenames, documents)),
+        "typescript" => Ok(redfield_codegen_typescript::generate_typescript(
+            filenames, documents,
+        )),
+        "javascript" => Ok(redfield_codegen_typescript::generate_javascript(
+            filenames, documents,
+        )),
+        _ => Err(anyhow::anyhow!("unknown codegen target `{}`", target)),
+    }
 }
 
 fn main() -> Result<(), anyhow::Error> {

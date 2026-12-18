@@ -1,0 +1,103 @@
+{
+  "cases": [
+    {
+      "name": "nested containers in canonical form",
+      "type": "Ctrs",
+      "expect": "ok",
+      "json": {
+        "names": ["a", "b"],
+        "coords": [1, 2, 3],
+        "matrix": [[1, 2], [3, 4]],
+        "nested": [["x"], ["y", "z"]],
+        "lookup": { "7": [true, null], "42": [] },
+        "flags": { "true": "yes", "false": "no" },
+        "empty_ok": []
+      }
+    },
+    {
+      "name": "Map entries emit sorted by key",
+      "type": "Ctrs",
+      "expect": "ok",
+      "json": {
+        "names": [],
+        "coords": [0, 0, 0],
+        "matrix": [[0, 0], [0, 0]],
+        "nested": [],
+        "lookup": { "42": [], "7": [true] },
+        "flags": { "false": "no", "true": "yes" },
+        "empty_ok": []
+      },
+      "canonical": {
+        "names": [],
+        "coords": [0, 0, 0],
+        "matrix": [[0, 0], [0, 0]],
+        "nested": [],
+        "lookup": { "7": [true], "42": [] },
+        "flags": { "false": "no", "true": "yes" },
+        "empty_ok": []
+      }
+    },
+    {
+      "name": "Array with too few elements is an error",
+      "type": "Ctrs",
+      "expect": "error",
+      "json": {
+        "names": [],
+        "coords": [1, 2],
+        "matrix": [[0, 0], [0, 0]],
+        "nested": [],
+        "lookup": {},
+        "flags": {},
+        "empty_ok": []
+      }
+    },
+    {
+      "name": "Array with too many elements is an error",
+      "type": "Ctrs",
+      "expect": "error",
+      "json": {
+        "names": [],
+        "coords": [1, 2, 3, 4],
+        "matrix": [[0, 0], [0, 0]],
+        "nested": [],
+        "lookup": {},
+        "flags": {},
+        "empty_ok": []
+      }
+    },
+    {
+      "name": "Map key that fails to parse as K is an error",
+      "type": "Ctrs",
+      "expect": "error",
+      "json": {
+        "names": [],
+        "coords": [0, 0, 0],
+        "matrix": [[0, 0], [0, 0]],
+        "nested": [],
+        "lookup": { "not-a-number": [] },
+        "flags": {},
+        "empty_ok": []
+      }
+    },
+    {
+      "name": "Map bool keys only accept true/false",
+      "type": "Ctrs",
+      "expect": "error",
+      "json": {
+        "names": [],
+        "coords": [0, 0, 0],
+        "matrix": [[0, 0], [0, 0]],
+        "nested": [],
+        "lookup": {},
+        "flags": { "1": "yes" },
+        "empty_ok": []
+      }
+    },
+    {
+      "name": "duplicate Map keys after stringification are an error",
+      "type": "Ctrs",
+      "expect": "error",
+      "json_raw": "{\"names\":[],\"coords\":[0,0,0],\"matrix\":[[0,0],[0,0]],\"nested\":[],\"lookup\":{\"07\":[],\"7\":[]},\"flags\":{},\"empty_ok\":[]}"
+    }
+  ]
+}

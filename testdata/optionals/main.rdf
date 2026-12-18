@@ -1,0 +1,10 @@
+message Opts {
+	req@1: string,
+	maybe_str@2: Option<string>,
+	maybe_num@3: Option<i32>,
+	maybe_list@4: Option<List<u8>>,
+	maybe_map@5: Option<Map<string, i32>>,
+	list_of_opt@6: List<Option<i32>>,
+	map_of_opt@7: Map<string, Option<bool>>,
+	opt_of_list@8: Option<List<Option<string>>>,
+}

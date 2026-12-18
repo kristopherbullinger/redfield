@@ -1,0 +1,42 @@
+enum PrecipType {
+	None = 0,
+	Rain = 1,
+	Snow = 2,
+	Sleet = 3,
+	UNKNOWN,
+}
+
+message Conditions {
+	temp_f@1: f64,
+	precip_type@2: PrecipType,
+}
+
+message DayForecast {
+	day@1: string,
+	high_f@2: f64,
+	low_f@3: f64,
+}
+
+message GetWeather {
+	zipcode@1: string,
+	units@2: Option<string>,
+	days@3: Option<u8>,
+}
+
+message WeatherReport {
+	zipcode@1: string,
+	conditions@2: Conditions,
+	forecast@3: List<DayForecast>,
+}
+
+message SubmitFeedback {
+	zipcode@1: string,
+	comment@2: string,
+	rating@3: u8,
+}
+
+service Weather {
+	base_url = "https://weather.example.com/api/v1";
+	GET current_weather(GetWeather) -> WeatherReport;
+	POST submit_feedback(SubmitFeedback);
+}

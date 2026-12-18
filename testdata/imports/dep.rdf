@@ -1,0 +1,4 @@
+message Thing {
+	id@1: u64,
+	label@2: Option<string>,
+}

@@ -1,0 +1,21 @@
+message Zip {
+	code@1: string,
+}
+
+message City {
+	name@1: string,
+	aliases@2: List<string>,
+}
+
+oneof Location {
+	zip@1: Zip,
+	city@2: City,
+	nothing@3: null,
+	tags@4: List<string>,
+}
+
+message Trip {
+	to@1: Location,
+	from@2: Location,
+	when@3: Option<Location>,
+}

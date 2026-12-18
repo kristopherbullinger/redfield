@@ -1,0 +1,62 @@
+{
+  "cases": [
+    {
+      "name": "absent Option fields encode as absent",
+      "type": "Opts",
+      "expect": "ok",
+      "json": { "req": "x" }
+    },
+    {
+      "name": "explicit null decodes as absent and is omitted on re-encode",
+      "type": "Opts",
+      "expect": "ok",
+      "json": {
+        "req": "x",
+        "maybe_str": null,
+        "maybe_num": null,
+        "maybe_list": null,
+        "maybe_map": null,
+        "opt_of_list": null
+      },
+      "canonical": { "req": "x" }
+    },
+    {
+      "name": "present Option values round-trip",
+      "type": "Opts",
+      "expect": "ok",
+      "json": {
+        "req": "x",
+        "maybe_str": "hello",
+        "maybe_num": -42,
+        "maybe_list": [1, 2, 3],
+        "maybe_map": { "a": 1 },
+        "list_of_opt": [1, null, 3],
+        "map_of_opt": { "yes": true, "no": null },
+        "opt_of_list": ["a", null, "c"]
+      }
+    },
+    {
+      "name": "empty containers inside Option are present, not absent",
+      "type": "Opts",
+      "expect": "ok",
+      "json": {
+        "req": "x",
+        "maybe_list": [],
+        "maybe_map": {},
+        "opt_of_list": []
+      }
+    },
+    {
+      "name": "missing required field is an error even when Options are absent",
+      "type": "Opts",
+      "expect": "error",
+      "json": { "maybe_str": "x" }
+    },
+    {
+      "name": "wrong type for an Option field is an error",
+      "type": "Opts",
+      "expect": "error",
+      "json": { "req": "x", "maybe_num": "not a number" }
+    }
+  ]
+}

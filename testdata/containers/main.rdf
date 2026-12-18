@@ -1,0 +1,9 @@
+message Ctrs {
+	names@1: List<string>,
+	coords@2: Array<u32, 3>,
+	matrix@3: Array<Array<i32, 2>, 2>,
+	nested@4: List<List<string>>,
+	lookup@5: Map<u32, List<Option<bool>>>,
+	flags@6: Map<bool, string>,
+	empty_ok@7: List<Map<string, Array<u8, 2>>>,
+}

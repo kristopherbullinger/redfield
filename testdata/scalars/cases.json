@@ -1,0 +1,226 @@
+{
+  "cases": [
+    {
+      "name": "all scalar types in canonical form",
+      "type": "Scalars",
+      "expect": "ok",
+      "json": {
+        "boolean": true,
+        "u8v": 255,
+        "i8v": -128,
+        "u16v": 65535,
+        "i16v": -32768,
+        "u32v": 4294967295,
+        "i32v": -2147483648,
+        "u64v": "18446744073709551615",
+        "i64v": "-9223372036854775808",
+        "f32v": 0.5,
+        "f64v": -1.25e10,
+        "str": "héllo ✓",
+        "blob": "-w==",
+        "nada": null
+      }
+    },
+    {
+      "name": "64-bit integers also accepted as JSON numbers",
+      "type": "Scalars",
+      "expect": "ok",
+      "json": {
+        "boolean": false,
+        "u8v": 0,
+        "i8v": 0,
+        "u16v": 0,
+        "i16v": 0,
+        "u32v": 0,
+        "i32v": 0,
+        "u64v": 123,
+        "i64v": -5,
+        "f32v": 0,
+        "f64v": 0,
+        "str": "",
+        "blob": "",
+        "nada": null
+      },
+      "canonical": {
+        "boolean": false,
+        "u8v": 0,
+        "i8v": 0,
+        "u16v": 0,
+        "i16v": 0,
+        "u32v": 0,
+        "i32v": 0,
+        "u64v": "123",
+        "i64v": "-5",
+        "f32v": 0,
+        "f64v": 0,
+        "str": "",
+        "blob": "",
+        "nada": null
+      }
+    },
+    {
+      "name": "float special values encode as strings",
+      "type": "Scalars",
+      "expect": "ok",
+      "json": {
+        "boolean": true,
+        "u8v": 1,
+        "i8v": 1,
+        "u16v": 1,
+        "i16v": 1,
+        "u32v": 1,
+        "i32v": 1,
+        "u64v": "1",
+        "i64v": "1",
+        "f32v": "NaN",
+        "f64v": "Infinity",
+        "str": "x",
+        "blob": "eA==",
+        "nada": null
+      },
+      "canonical": {
+        "boolean": true,
+        "u8v": 1,
+        "i8v": 1,
+        "u16v": 1,
+        "i16v": 1,
+        "u32v": 1,
+        "i32v": 1,
+        "u64v": "1",
+        "i64v": "1",
+        "f32v": "NaN",
+        "f64v": "Infinity",
+        "str": "x",
+        "blob": "eA==",
+        "nada": null
+      }
+    },
+    {
+      "name": "unknown members are ignored and dropped on re-encode",
+      "type": "Scalars",
+      "expect": "ok",
+      "json": {
+        "boolean": true,
+        "u8v": 1,
+        "i8v": 1,
+        "u16v": 1,
+        "i16v": 1,
+        "u32v": 1,
+        "i32v": 1,
+        "u64v": "1",
+        "i64v": "1",
+        "f32v": 1.5,
+        "f64v": 2.5,
+        "str": "x",
+        "blob": "eA==",
+        "nada": null,
+        "future_field": {"nested": [1, 2, 3]}
+      },
+      "canonical": {
+        "boolean": true,
+        "u8v": 1,
+        "i8v": 1,
+        "u16v": 1,
+        "i16v": 1,
+        "u32v": 1,
+        "i32v": 1,
+        "u64v": "1",
+        "i64v": "1",
+        "f32v": 1.5,
+        "f64v": 2.5,
+        "str": "x",
+        "blob": "eA==",
+        "nada": null
+      }
+    },
+    {
+      "name": "missing required field is an error",
+      "type": "Scalars",
+      "expect": "error",
+      "json": {
+        "boolean": true,
+        "u8v": 1,
+        "i8v": 1,
+        "u16v": 1,
+        "i16v": 1,
+        "u32v": 1,
+        "i32v": 1,
+        "u64v": "1",
+        "i64v": "1",
+        "f32v": 1.5,
+        "f64v": 2.5,
+        "blob": "eA==",
+        "nada": null
+      }
+    },
+    {
+      "name": "null for a non-Option field is an error",
+      "type": "Scalars",
+      "expect": "error",
+      "json": {
+        "boolean": true,
+        "u8v": 1,
+        "i8v": 1,
+        "u16v": 1,
+        "i16v": 1,
+        "u32v": 1,
+        "i32v": 1,
+        "u64v": "1",
+        "i64v": "1",
+        "f32v": 1.5,
+        "f64v": 2.5,
+        "str": null,
+        "blob": "eA==",
+        "nada": null
+      }
+    },
+    {
+      "name": "integer out of range is an error",
+      "type": "Scalars",
+      "expect": "error",
+      "json": {
+        "boolean": true,
+        "u8v": 256,
+        "i8v": 1,
+        "u16v": 1,
+        "i16v": 1,
+        "u32v": 1,
+        "i32v": 1,
+        "u64v": "1",
+        "i64v": "1",
+        "f32v": 1.5,
+        "f64v": 2.5,
+        "str": "x",
+        "blob": "eA==",
+        "nada": null
+      }
+    },
+    {
+      "name": "invalid base64url is an error",
+      "type": "Scalars",
+      "expect": "error",
+      "json": {
+        "boolean": true,
+        "u8v": 1,
+        "i8v": 1,
+        "u16v": 1,
+        "i16v": 1,
+        "u32v": 1,
+        "i32v": 1,
+        "u64v": "1",
+        "i64v": "1",
+        "f32v": 1.5,
+        "f64v": 2.5,
+        "str": "x",
+        "blob": "!!!not-base64!!!",
+        "nada": null
+      }
+    },
+    {
+      "name": "duplicate keys are rejected",
+      "type": "Scalars",
+      "expect": "error",
+      "json_raw": "{\"bool\":true,\"bool\":false,\"u8v\":1,\"i8v\":1,\"u16v\":1,\"i16v\":1,\"u32v\":1,\"i32v\":1,\"u64v\":\"1\",\"i64v\":\"1\",\"f32v\":1.5,\"f64v\":2.5,\"str\":\"x\",\"bytes\":\"eA==\",\"nada\":null}"
+    }
+  ]
+}
