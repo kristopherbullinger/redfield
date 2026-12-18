@@ -1,5 +1,5 @@
 use compact_str::CompactString;
-#[derive(PartialEq, Eq, Debug)]
+#[derive(PartialEq, Eq, Debug, Clone)]
 pub struct Token {
     pub line: usize,
     pub span: (usize, usize),
@@ -31,6 +31,9 @@ pub enum TokenType {
     KeywordOneof,
     KeywordService,
     KeywordList,
+    KeywordMap,
+    KeywordArray,
+    KeywordOption,
     AtSign,
     Verb(crate::Verb),
     True,
@@ -63,6 +66,9 @@ impl TokenType {
             TokenType::KeywordOneof => "keyword `oneof`",
             TokenType::KeywordService => "keyword `service`",
             TokenType::KeywordList => "keyword `List`",
+            TokenType::KeywordMap => "keyword `Map`",
+            TokenType::KeywordArray => "keyword `Array`",
+            TokenType::KeywordOption => "keyword `Option`",
             TokenType::KeywordImport => "keyword `import`",
             TokenType::KeywordAs => "keyword `as`",
             TokenType::AtSign => "`@`",
@@ -97,7 +103,6 @@ pub struct Whitespace {
 pub enum ParseLiteralError {
     UnexpectedEndOfInput,
     InvalidEscape(char),
-    InvalidFloatMissingDecimal,
     InvalidFloatMissingExp,
 }
 
@@ -111,6 +116,9 @@ static KEYWORDS_TOKENS: &[(&str, TokenType)] = &[
     ("as", TokenType::KeywordAs),
     ("false", TokenType::False),
     ("List", TokenType::KeywordList),
+    ("Map", TokenType::KeywordMap),
+    ("Array", TokenType::KeywordArray),
+    ("Option", TokenType::KeywordOption),
     ("GET", TokenType::Verb(crate::Verb::Get)),
     ("POST", TokenType::Verb(crate::Verb::Post)),
 ];
@@ -128,6 +136,8 @@ static BASE_TYPES_TOKENS: &[(&str, TokenType)] = &[
     ("string", TokenType::BaseType(crate::BaseType::String)),
     ("bytes", TokenType::BaseType(crate::BaseType::Bytes)),
     ("null", TokenType::BaseType(crate::BaseType::Null)),
+    ("f32", TokenType::BaseType(crate::BaseType::F32)),
+    ("f64", TokenType::BaseType(crate::BaseType::F64)),
 ];
 
 fn is_whitespace(b: u8) -> bool {
@@ -321,6 +331,7 @@ pub(crate) struct TokenIter<'s> {
     pub(crate) inp: &'s str,
     pub(crate) col: usize,
     pub(crate) line: usize,
+    peeked: Option<Token>,
 }
 
 impl<'s> TokenIter<'s> {
@@ -329,7 +340,21 @@ impl<'s> TokenIter<'s> {
             inp,
             col: 0,
             line: 0,
+            peeked: None,
         }
+    }
+
+    /// Returns the type of the next token without consuming it.
+    /// Lexical errors are returned immediately (they are fatal to parsing).
+    pub(crate) fn peek(&mut self) -> Result<Option<TokenType>, ParseError> {
+        if self.peeked.is_none() {
+            match TokenIter::next_token(self) {
+                Some(Ok(t)) => self.peeked = Some(t),
+                Some(Err(e)) => return Err(e),
+                None => return Ok(None),
+            }
+        }
+        Ok(self.peeked.as_ref().map(|t| t.type_.clone()))
     }
 
     fn next_token(&mut self) -> Option<Result<Token, ParseError>> {
@@ -506,6 +531,9 @@ impl<'s> TokenIter<'s> {
 impl<'s> Iterator for TokenIter<'s> {
     type Item = Result<Token, ParseError>;
     fn next(&mut self) -> Option<Self::Item> {
+        if let Some(t) = self.peeked.take() {
+            return Some(Ok(t));
+        }
         TokenIter::next_token(self)
     }
 }

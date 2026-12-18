@@ -1,0 +1,6 @@
+message Pet {
+	name@1: string,
+}
+message Owner {
+	pet@1: Pet,
+}

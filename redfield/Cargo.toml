@@ -6,4 +6,3 @@ edition = "2021"
 [dependencies]
 paste = "1.0.15"
 strum_macros = "0.26.4"
-redfield-parse = { path = "../redfield-parse" }

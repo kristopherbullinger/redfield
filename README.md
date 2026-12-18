@@ -1,11 +1,10 @@
 # Redfield: Schema-First HTTP APIs
 
 ```
-// optionally specify where the service is hosted
-base_url = "https://api.myweatherwebsite.com/api/v1";
-
 // represents all the endpoints of our weather service
 service Weather {
+  // optionally specify where the service is hosted
+  base_url = "https://api.myweatherwebsite.com/api/v1";
   // sends an HTTP GET request for current conditions
   GET current_weather(GetCurrentWeather) -> PointConditions;
   // sends a HTTP POST request for a user's preferences
@@ -15,7 +14,7 @@ service Weather {
 message GetCurrentWeather {
   // nested definitions are possible in messages and oneofs
   oneof Location {
-    latlong@0: [2]f64,
+    latlong@0: Array<f64, 2>,
     zipcode@1: string,
     city_name@2: string,
   }
@@ -38,7 +37,7 @@ enum Units {
 }
 
 message PointConditions {
-  precip_type@0?: PrecipType,
+  precip_type@0: Option<PrecipType>,
   units@1: Units,  
   temperature@2: i16,
   is_night@3: bool,
@@ -48,7 +47,7 @@ message PointConditions {
 message UserPreferences {
   userid@0: string,
   preferred_units@1: Units,
-  home_location@2?: [2]f64,
+  home_location@2: Option<Array<f64, 2>>,
 }
 ```
 

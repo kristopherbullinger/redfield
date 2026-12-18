@@ -1,0 +1,12 @@
+service EchoService {
+	GET echo(EchoRequest) -> EchoResponse;
+}
+
+message EchoRequest {
+	msg@0: string,
+}
+
+message EchoResponse {
+	msg@0: string,
+	random_number@1: u8,
+}

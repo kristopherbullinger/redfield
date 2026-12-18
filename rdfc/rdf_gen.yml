@@ -1,0 +1,5 @@
+document: echo.rdf
+plugins:
+  - command: python3
+    arguments:
+    - rdf-python.py

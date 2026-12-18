@@ -1,0 +1,12 @@
+import imports_pos_a as a;
+
+message Adopt {
+	owner@1: a.Owner,
+	pets@2: List<a.Pet>,
+	maybe@3: Option<a.Pet>,
+}
+
+service Shelter {
+	base_url = "https://shelter.example.com";
+	GET find(Adopt) -> a.Owner;
+}

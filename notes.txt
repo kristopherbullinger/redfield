@@ -1,0 +1,35 @@
+TODO:
+- binary wire format: DEFERRED (JSON-only for now; see design_notes.md "Binary format options" — protobuf wire format is leading candidate if revisited)
+- generics: DEFERRED — full draft spec in generics_specification.md. Applies to message/oneof only; explicit args only; substitution-only semantics; no inference/bounds/variance/partial application; occurs check for finite instantiation; non-generic targets get concrete per-instantiation types via name mangling. Syntax forward-compatible via `Name<Args>` builtins.
+- optionals: DECIDED — `Option<T>` builtin replaces `?` marker. Rules: no `Option<Option<T>>`, no `Option` in oneof variants, no `Option<null>`; `Option` inside List/Array/Map values allowed.
+- Map<K, V>: constrain K to scalar types (string | integer | bool); decide JSON encoding for non-string keys (stringified keys vs. array of pairs) in the JSON mapping spec
+- JSON mapping spec: WRITTEN — json_mapping_specification.md. Decisions: field names as keys; enums as strings (numbers also accepted on decode); Option fields may be absent (explicit null = None); unknown members ignored (retention NOT required); duplicate keys rejected; emit keys sorted lexicographically (canonical form for cache coherence); typed-key/self-describing form dropped; Map keys stringified.
+- HTTP binding spec: WRITTEN — http_specification.md. Decisions: name-derived paths ({base_url}/{procedure_name}, verbatim); GET input = single `?message=` param with percent-encoded JSON; POST input = JSON body; 200/204 responses; errors = ConnectRPC/gRPC canonical code set mapped to HTTP statuses, optional JSON body {"code","message"?}; domain errors via schema oneof OR envelope; GET+POST both supported (GET needed for CDN cache offload — org cares about cache coherence).
+base_url: DONE — lives inside service braces (spec + parser already implement; README example fixed)
+imports?? allow one file to refer to types defined in another file
+	- syntax? use "./path/to/file" as namespace;
+		- imported items referred to through their namespace like `namespace.SomeType`;
+	- allow cyclic references?
+		- yes? enables richer type system
+		- no? simplifies implementation
+
+rdfc: the redfield document compiler and code generation tool
+	- invoke via the command line, provide configurations and arguments via a rdfcfg.yaml file
+	- parse+validate input rdf documents, pass the serialized documents via stdin to plugins specified in the cfg
+	- plugins will generate a response and send it back to rdfc
+	- rdfc generates output files according to the response
+
+
+# rdfcfg.yaml example
+inputs:
+	- ./documents/my_document.rdf
+plugins:
+	- name: rdf-python # generates python types
+	  inputs:
+	    - --arg1=val1
+		- -F
+	- name: rdf-python-django # generates service implementations for django
+	- name: rdf-go
+		- --package_name=github.com/myproject/myproject
+
+

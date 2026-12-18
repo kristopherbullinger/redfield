@@ -5,24 +5,36 @@ use std::{
 
 use crate::lexer;
 use crate::BaseType;
-use crate::Container;
 use crate::Indirection;
 use crate::Verb;
 use compact_str::CompactString;
-use smallvec::SmallVec;
 
-const MAX_FIELD_NUMBER: u16 = u16::MAX >> 3;
+// field numbers are no longer constrained by the (deferred) binary wire
+// format; the full u16 range is permitted
+const MAX_FIELD_NUMBER: u16 = u16::MAX;
 
 fn to_type(type_: TypeRaw) -> crate::Type {
-    crate::Type {
-        containers: crate::Containers(type_.containers),
-        base: match type_.base {
-            BaseOrUser::Base(t) => crate::BaseOrUser::Base(t),
-            BaseOrUser::User(typeref) => crate::BaseOrUser::User(crate::FullIdent {
-                namespace: typeref.namespace.map(|n| crate::Ident(n.value)),
-                name: crate::Ident(typeref.name.value),
-            }),
-        },
+    match type_ {
+        TypeRaw::Base(t) => crate::Type::Base(t),
+        TypeRaw::User(typeref) => crate::Type::User(crate::UserType {
+            namespace: typeref.namespace.map(|n| crate::Ident(n.value)),
+            name: crate::Ident(typeref.name.value),
+        }),
+        TypeRaw::List(inner) => crate::Type::List(Box::new(to_type(*inner))),
+        TypeRaw::Array(inner, n) => crate::Type::Array(Box::new(to_type(*inner)), n),
+        TypeRaw::Map(k, v) => crate::Type::Map(Box::new(to_type(*k)), Box::new(to_type(*v))),
+        TypeRaw::Option(inner) => crate::Type::Option(Box::new(to_type(*inner))),
+    }
+}
+
+/// Whether the type contains a heap-allocated container (`List` or `Map`)
+/// anywhere within it. Such containers provide their own indirection for
+/// recursive types, so fields of these types never need `Box`.
+fn type_has_heap(t: &TypeRaw) -> bool {
+    match t {
+        TypeRaw::List(_) | TypeRaw::Map(..) => true,
+        TypeRaw::Array(inner, _) | TypeRaw::Option(inner) => type_has_heap(inner),
+        TypeRaw::Base(_) | TypeRaw::User(_) => false,
     }
 }
 
@@ -44,15 +56,18 @@ fn to_enum(e: Enum) -> crate::Enum {
 fn to_oneof(oneof: OneOfRaw) -> crate::OneOf {
     crate::OneOf {
         name: crate::Ident(oneof.ident.value),
-
         variants: oneof
             .variants
             .into_iter()
-            .map(|var| crate::OneOfVariant {
-                name: crate::Ident(var.ident.value),
-                field_number: var.field_number,
-                type_: to_type(var.type_),
-                indirection: var.indirection,
+            .map(|var| {
+                let has_heap = type_has_heap(&var.type_);
+                let requires_indirection = var.indirection == Indirection::Indirect && !has_heap;
+                crate::OneOfVariant {
+                    name: crate::Ident(var.ident.value),
+                    field_number: var.field_number,
+                    type_: to_type(var.type_),
+                    requires_indirection,
+                }
             })
             .collect(),
         messages: oneof.messages.into_iter().map(to_message).collect(),
@@ -68,12 +83,15 @@ fn to_message(msg: MessageRaw) -> crate::Message {
         fields: msg
             .fields
             .into_iter()
-            .map(|fld| crate::MessageField {
-                name: crate::Ident(fld.ident.value),
-                field_number: fld.field_number,
-                type_: to_type(fld.type_),
-                optional: fld.optional,
-                indirection: fld.indirection,
+            .map(|fld| {
+                let has_heap = type_has_heap(&fld.type_);
+                let requires_indirection = fld.indirection == Indirection::Indirect && !has_heap;
+                crate::MessageField {
+                    name: crate::Ident(fld.ident.value),
+                    field_number: fld.field_number,
+                    type_: to_type(fld.type_),
+                    requires_indirection,
+                }
             })
             .collect(),
         messages: msg.messages.into_iter().map(to_message).collect(),
@@ -119,9 +137,9 @@ fn unique_names<'a>(
     Ok(())
 }
 
-fn to_typeref(tr: TypeRef) -> crate::TypeRef {
-    crate::TypeRef {
-        module: tr.namespace.map(|n| crate::Ident(n.value)),
+fn to_typeref(tr: TypeRef) -> crate::UserType {
+    crate::UserType {
+        namespace: tr.namespace.map(|n| crate::Ident(n.value)),
         name: crate::Ident(tr.name.value),
     }
 }
@@ -317,24 +335,30 @@ pub(crate) fn resolve_types(
         for msg in messages.iter_mut() {
             let target = msg.token;
             for field in msg.fields.iter_mut() {
-                if let (Indirection::Direct, BaseOrUser::User(typeref)) =
-                    (field.indirection, &field.type_.base)
-                {
-                    let tok = typeref.token;
-                    let start = tok;
-                    insert_indirection(start, target, &mut field.indirection, links);
+                if field.indirection == Indirection::Direct {
+                    let mut toks = vec![];
+                    collect_typeref_tokens(&field.type_, &mut toks);
+                    for tok in toks {
+                        insert_indirection(tok, target, &mut field.indirection, links);
+                        if field.indirection == Indirection::Indirect {
+                            break;
+                        }
+                    }
                 }
             }
         }
         for oneof in oneofs.iter_mut() {
             let target = oneof.token;
             for var in oneof.variants.iter_mut() {
-                if let (Indirection::Direct, BaseOrUser::User(typeref)) =
-                    (var.indirection, &var.type_.base)
-                {
-                    let tok = typeref.token;
-                    let start = tok;
-                    insert_indirection(start, target, &mut var.indirection, links);
+                if var.indirection == Indirection::Direct {
+                    let mut toks = vec![];
+                    collect_typeref_tokens(&var.type_, &mut toks);
+                    for tok in toks {
+                        insert_indirection(tok, target, &mut var.indirection, links);
+                        if var.indirection == Indirection::Indirect {
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -484,24 +508,30 @@ pub(crate) fn document_from_str(inp: &str) -> Result<crate::Document, ParseError
         for msg in messages.iter_mut() {
             let target = msg.token;
             for field in msg.fields.iter_mut() {
-                if let (Indirection::Direct, BaseOrUser::User(typeref)) =
-                    (field.indirection, &field.type_.base)
-                {
-                    let tok = typeref.token;
-                    let start = tok;
-                    insert_indirection(start, target, &mut field.indirection, &mut links);
+                if field.indirection == Indirection::Direct {
+                    let mut toks = vec![];
+                    collect_typeref_tokens(&field.type_, &mut toks);
+                    for tok in toks {
+                        insert_indirection(tok, target, &mut field.indirection, &mut links);
+                        if field.indirection == Indirection::Indirect {
+                            break;
+                        }
+                    }
                 }
             }
         }
         for oneof in oneofs.iter_mut() {
             let target = oneof.token;
             for var in oneof.variants.iter_mut() {
-                if let (Indirection::Direct, BaseOrUser::User(typeref)) =
-                    (var.indirection, &var.type_.base)
-                {
-                    let tok = typeref.token;
-                    let start = tok;
-                    insert_indirection(start, target, &mut var.indirection, &mut links);
+                if var.indirection == Indirection::Direct {
+                    let mut toks = vec![];
+                    collect_typeref_tokens(&var.type_, &mut toks);
+                    for tok in toks {
+                        insert_indirection(tok, target, &mut var.indirection, &mut links);
+                        if var.indirection == Indirection::Indirect {
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -514,6 +544,26 @@ pub(crate) fn document_from_str(inp: &str) -> Result<crate::Document, ParseError
         enums,
     };
     Ok(to_document(doc))
+}
+
+// collect the resolved tokens of all user-defined type references in a type;
+// unresolved (imported or not-yet-checked) references are skipped
+fn collect_typeref_tokens(t: &TypeRaw, out: &mut Vec<Token>) {
+    match t {
+        TypeRaw::User(tr) => {
+            if tr.token != UNRESOLVED {
+                out.push(tr.token);
+            }
+        }
+        TypeRaw::List(inner) | TypeRaw::Array(inner, _) | TypeRaw::Option(inner) => {
+            collect_typeref_tokens(inner, out)
+        }
+        TypeRaw::Map(k, v) => {
+            collect_typeref_tokens(k, out);
+            collect_typeref_tokens(v, out);
+        }
+        TypeRaw::Base(_) => {}
+    }
 }
 
 // if the type graph can be traversed from `field` to `container`, there is type recursion
@@ -700,80 +750,102 @@ fn munch_service(iter: &mut lexer::TokenIter<'_>) -> Result<ServiceRaw, ParseErr
     }
 }
 
+// munches a single type expression: a base type, a (possibly namespaced)
+// user type, or a builtin container `Name<args>` applied recursively.
+// Does not consume a trailing comma or closing bracket.
+fn munch_type(iter: &mut lexer::TokenIter<'_>) -> Result<TypeRaw, ParseError> {
+    let tok = next_not_eof(iter)?;
+    let line = tok.line;
+    let col = tok.span.0;
+    match tok.type_ {
+        lexer::TokenType::BaseType(t) => Ok(TypeRaw::Base(t)),
+        lexer::TokenType::KeywordList => {
+            expect_next_equals(iter, lexer::TokenType::LAngleBracket)?;
+            let inner = munch_type(iter)?;
+            expect_next_equals(iter, lexer::TokenType::RAngleBracket)?;
+            Ok(TypeRaw::List(Box::new(inner)))
+        }
+        lexer::TokenType::KeywordArray => {
+            expect_next_equals(iter, lexer::TokenType::LAngleBracket)?;
+            let inner = munch_type(iter)?;
+            expect_next_equals(iter, lexer::TokenType::Comma)?;
+            let size = munch_decimal_number::<usize>(iter)?.val;
+            expect_next_equals(iter, lexer::TokenType::RAngleBracket)?;
+            Ok(TypeRaw::Array(Box::new(inner), size))
+        }
+        lexer::TokenType::KeywordMap => {
+            expect_next_equals(iter, lexer::TokenType::LAngleBracket)?;
+            let key = munch_type(iter)?;
+            if !is_valid_map_key(&key) {
+                return Err(parse_error(line, col, ParseErrorType::InvalidMapKeyType));
+            }
+            expect_next_equals(iter, lexer::TokenType::Comma)?;
+            let value = munch_type(iter)?;
+            expect_next_equals(iter, lexer::TokenType::RAngleBracket)?;
+            Ok(TypeRaw::Map(Box::new(key), Box::new(value)))
+        }
+        lexer::TokenType::KeywordOption => {
+            expect_next_equals(iter, lexer::TokenType::LAngleBracket)?;
+            let inner = munch_type(iter)?;
+            match &inner {
+                TypeRaw::Option(_) => {
+                    return Err(parse_error(line, col, ParseErrorType::NestedOption));
+                }
+                TypeRaw::Base(BaseType::Null) => {
+                    return Err(parse_error(line, col, ParseErrorType::OptionOfNull));
+                }
+                _ => {}
+            }
+            expect_next_equals(iter, lexer::TokenType::RAngleBracket)?;
+            Ok(TypeRaw::Option(Box::new(inner)))
+        }
+        lexer::TokenType::Ident(i) => {
+            // an optional namespace precedes the type name: `ns.Type`
+            let namespace = if matches!(iter.peek()?, Some(lexer::TokenType::Dot)) {
+                next_not_eof(iter)?; // consume the dot
+                Some(new_ident(tok.line, tok.span.0, i.clone()))
+            } else {
+                None
+            };
+            let name = match namespace {
+                Some(_) => munch_ident(iter)?,
+                None => new_ident(tok.line, tok.span.0, i),
+            };
+            Ok(TypeRaw::User(TypeRef {
+                namespace,
+                name,
+                token: UNRESOLVED,
+            }))
+        }
+        _ => Err(parse_error(line, col, ParseErrorType::ExpectedType)),
+    }
+}
+
+// `Map` keys are restricted to scalar types: string, integer, or bool
+fn is_valid_map_key(t: &TypeRaw) -> bool {
+    match t {
+        TypeRaw::Base(
+            BaseType::Bool
+            | BaseType::U8
+            | BaseType::I8
+            | BaseType::U16
+            | BaseType::I16
+            | BaseType::U32
+            | BaseType::I32
+            | BaseType::U64
+            | BaseType::I64
+            | BaseType::String,
+        ) => true,
+        _ => false,
+    }
+}
+
 // munches the type of a message field or oneof variant, including the comma
 fn munch_field_type(iter: &mut lexer::TokenIter<'_>) -> Result<TypeRaw, ParseError> {
-    // series of containers around the base type, with outermost appearing first
-    let mut containers = SmallVec::<[Container; 4]>::new();
-    enum StackItem {
-        CloseList,
-    }
-    let mut queue: Vec<StackItem> = Default::default();
-    let mut tok = next_not_eof(iter)?;
-    let base = loop {
-        match tok.type_ {
-            lexer::TokenType::KeywordList => {
-                expect_next_equals(iter, lexer::TokenType::LAngleBracket)?;
-                queue.push(StackItem::CloseList);
-                tok = next_not_eof(iter)?;
-            }
-            lexer::TokenType::Ident(i) => {
-                tok = next_not_eof(iter)?;
-                if let lexer::TokenType::Dot = tok.type_ {
-                    let namespace = Some(new_ident(tok.line, tok.span.0, i));
-                    let name = munch_ident(iter)?;
-                    tok = next_not_eof(iter)?;
-                    break BaseOrUser::User(TypeRef {
-                        namespace,
-                        name,
-                        token: UNRESOLVED,
-                    });
-                } else {
-                    let name = new_ident(tok.line, tok.span.0, i);
-                    break BaseOrUser::User(TypeRef {
-                        namespace: None,
-                        name,
-                        token: UNRESOLVED,
-                    });
-                };
-            }
-            lexer::TokenType::BaseType(t) => {
-                tok = next_not_eof(iter)?;
-                break BaseOrUser::Base(t);
-            }
-            _ => {
-                return Err(parse_error(
-                    tok.line,
-                    tok.span.0,
-                    ParseErrorType::ExpectedIdentTypeOrKeywordList,
-                ))
-            }
-        }
-    };
-    while let Some(item) = queue.pop() {
-        match item {
-            StackItem::CloseList => match tok.type_ {
-                lexer::TokenType::Semicolon => {
-                    let sz = munch_decimal_number(iter)?;
-                    containers.push(Container::SizedList(sz.val));
-                    expect_next_equals(iter, lexer::TokenType::RAngleBracket)?;
-                }
-                lexer::TokenType::RAngleBracket => {
-                    containers.push(Container::UnsizedList);
-                }
-                _ => {
-                    return Err(parse_error(
-                        tok.line,
-                        tok.span.0,
-                        ParseErrorType::ExpectedSemicolonOrRightAngleBracket,
-                    ))
-                }
-            },
-        }
-        tok = next_not_eof(iter)?;
-    }
-    containers.reverse();
+    let type_ = munch_type(iter)?;
+    let tok = next_not_eof(iter)?;
     if let lexer::TokenType::Comma = tok.type_ {
-        Ok(TypeRaw { containers, base })
+        Ok(type_)
     } else {
         Err(parse_error(
             tok.line,
@@ -911,28 +983,11 @@ fn munch_message(
                     }
                     num
                 };
-                let mut optional = false;
-                let tok = next_not_eof(iter)?;
-                match tok.type_ {
-                    lexer::TokenType::QuestionMark => {
-                        optional = true;
-                        expect_next_equals(iter, lexer::TokenType::Colon)?;
-                    }
-                    lexer::TokenType::Colon => {}
-                    _ => {
-                        return Err(parse_error(
-                            tok.line,
-                            tok.span.0,
-                            ParseErrorType::ExpectedColonOrQuestionMark,
-                        ))
-                    }
-                }
+                expect_next_equals(iter, lexer::TokenType::Colon)?;
                 let type_ = munch_field_type(iter)?;
-                let indirection = if type_
-                    .containers
-                    .iter()
-                    .any(|m| matches!(m, Container::UnsizedList))
-                {
+                // any heap-allocated container inside the type provides its own
+                // indirection; only direct recursion requires `Box`
+                let indirection = if type_has_heap(&type_) {
                     Indirection::Indirect
                 } else {
                     Indirection::Direct
@@ -941,7 +996,6 @@ fn munch_message(
                     ident,
                     field_number,
                     type_,
-                    optional,
                     indirection,
                 });
             }
@@ -1214,12 +1268,17 @@ fn munch_oneof(
                     num
                 };
                 expect_next_equals(iter, lexer::TokenType::Colon)?;
+                let tline = iter.line;
+                let tcol = iter.col;
                 let type_ = munch_field_type(iter)?;
-                let indirection = if type_
-                    .containers
-                    .iter()
-                    .any(|m| matches!(m, Container::UnsizedList))
-                {
+                if matches!(type_, TypeRaw::Option(_)) {
+                    return Err(parse_error(
+                        tline,
+                        tcol,
+                        ParseErrorType::OptionInOneOfVariant,
+                    ));
+                }
+                let indirection = if type_has_heap(&type_) {
                     Indirection::Indirect
                 } else {
                     Indirection::Direct
@@ -1289,15 +1348,17 @@ impl From<lexer::ParseError> for ParseError {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum ParseErrorType {
     UnknownNamespace(Ident),
-    ExpectedIdentTypeOrKeywordList,
+    NestedOption,
+    OptionOfNull,
+    OptionInOneOfVariant,
+    InvalidMapKeyType,
+    ExpectedType,
     ExpectedKeywordAsOrSemicolon,
     DuplicateEnumVariantValue(Ident, u16),
     DuplicateFieldName(Ident),
-    ExpectedSemicolonOrRightAngleBracket,
     DuplicateFieldNumber(u16),
     FieldNumberTooLarge(u16),
     DuplicateIdentifier(Ident),
-    ExpectedColonOrQuestionMark,
     DuplicateServiceBaseUrl,
     InvalidSyntax(lexer::ParseErrorType),
     ExpectedEnumMessageOneOfOrIdent,
@@ -1348,7 +1409,16 @@ impl std::fmt::Display for ParseError {
         writeln!(f, "line: {}", self.line + 1)?;
         writeln!(f, " col: {}", self.col + 1)?;
         match self.type_ {
-            ParseErrorType::ExpectedColonOrQuestionMark => write!(f, "expected `:` or `?`")?,
+            ParseErrorType::NestedOption => write!(f, "`Option` cannot be nested inside `Option`")?,
+            ParseErrorType::OptionOfNull => write!(f, "`Option<null>` is not allowed")?,
+            ParseErrorType::OptionInOneOfVariant => {
+                write!(f, "`Option` is not allowed in a oneof variant")?
+            }
+            ParseErrorType::InvalidMapKeyType => write!(
+                f,
+                "`Map` keys must be scalar types (string, integer, or bool)"
+            )?,
+            ParseErrorType::ExpectedType => write!(f, "expected a type")?,
             ParseErrorType::DuplicateEnumVariantValue(ref i, v) => {
                 write!(f, "duplicate variant value in enum `{}`: {}", i.as_str(), v)?
             }
@@ -1413,9 +1483,6 @@ impl std::fmt::Display for ParseError {
                 "field with number {} exceeds maximum of {}",
                 n, MAX_FIELD_NUMBER
             )?,
-            ParseErrorType::ExpectedSemicolonOrRightAngleBracket => {
-                write!(f, "expected `;` or `>`")?;
-            }
             ParseErrorType::DuplicateServiceBaseUrl => {
                 write!(f, "duplicate service base url")?;
             }
@@ -1424,9 +1491,6 @@ impl std::fmt::Display for ParseError {
             }
             ParseErrorType::ExpectedKeywordAsOrSemicolon => {
                 write!(f, "expected keyword `as` or `;`")?;
-            }
-            ParseErrorType::ExpectedIdentTypeOrKeywordList => {
-                write!(f, "expected identifier, type, or keyword `List`")?;
             }
             ParseErrorType::UnknownNamespace(ref i) => {
                 write!(f, "unknown namespace `{}`", i.value)?
@@ -1528,8 +1592,7 @@ fn validate_procedure_type(
                 )),
             }
         }
-    };
-    Ok(())
+    }
 }
 impl ProcedureRaw {
     fn validate_idents(
@@ -1619,37 +1682,7 @@ impl OneOfRaw {
         }
         // validate variants
         for var in self.variants.iter_mut() {
-            // if there is a namespace, make sure there is a valid import and
-            // type definition there. if not, ensure a valid type exists
-            // in this document and store the graph edge
-            match var.type_.base {
-                BaseOrUser::Base(_) => {}
-                BaseOrUser::User(ref mut typeref) => match typeref.namespace {
-                    Some(ref ns) => match imports.get(ns.as_str()) {
-                        Some(doc) => match doc.get(typeref.name.as_str()) {
-                            Some(_) => {}
-                            None => {
-                                let tr = typeref.name.clone();
-                                return Err(parse_error(
-                                    tr.line,
-                                    tr.col,
-                                    ParseErrorType::UnknownIdent(tr),
-                                ));
-                            }
-                        },
-                        None => {
-                            return Err(parse_error(
-                                ns.line,
-                                ns.col,
-                                ParseErrorType::UnknownNamespace(ns.clone()),
-                            ))
-                        }
-                    },
-                    None => {
-                        insert_link(self.token, typeref, var.indirection, scopes, links)?;
-                    }
-                },
-            }
+            validate_type_refs(&mut var.type_, false, self.token, scopes, links, imports)?;
         }
         Ok(())
     }
@@ -1671,17 +1704,15 @@ pub(crate) struct TypeRef {
     token: Token,
 }
 
+// a parsed type expression, prior to scope resolution
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum BaseOrUser {
+pub(crate) enum TypeRaw {
     Base(BaseType),
-    // optional namespace, type name, type token
     User(TypeRef),
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) struct TypeRaw {
-    containers: smallvec::SmallVec<[Container; 4]>,
-    base: BaseOrUser,
+    List(Box<TypeRaw>),
+    Array(Box<TypeRaw>, usize),
+    Map(Box<TypeRaw>, Box<TypeRaw>),
+    Option(Box<TypeRaw>),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -1723,37 +1754,7 @@ impl MessageRaw {
         }
         // validate fields
         for fld in self.fields.iter_mut() {
-            // if there is a namespace, make sure there is a valid import and
-            // type definition there. if not, ensure a valid type exists
-            // in this document and store the graph edge
-            match fld.type_.base {
-                BaseOrUser::Base(_) => {}
-                BaseOrUser::User(ref mut typeref) => match typeref.namespace {
-                    Some(ref ns) => match imports.get(ns.as_str()) {
-                        Some(doc) => match doc.get(typeref.name.as_str()) {
-                            Some(_) => {}
-                            None => {
-                                let tr = typeref.name.clone();
-                                return Err(parse_error(
-                                    tr.line,
-                                    tr.col,
-                                    ParseErrorType::UnknownIdent(tr),
-                                ));
-                            }
-                        },
-                        None => {
-                            return Err(parse_error(
-                                ns.line,
-                                ns.col,
-                                ParseErrorType::UnknownNamespace(ns.clone()),
-                            ))
-                        }
-                    },
-                    None => {
-                        insert_link(self.token, typeref, fld.indirection, scopes, links)?;
-                    }
-                },
-            }
+            validate_type_refs(&mut fld.type_, false, self.token, scopes, links, imports)?;
         }
         Ok(())
     }
@@ -1764,8 +1765,62 @@ pub(crate) struct MessageFieldRaw {
     pub(crate) ident: Ident,
     pub(crate) field_number: u16,
     pub(crate) type_: TypeRaw,
-    pub(crate) optional: bool,
     pub(crate) indirection: Indirection,
+}
+
+// validate every user-defined type reference inside a type expression:
+// namespaced references are checked against imports; local references are
+// resolved through scopes and recorded as graph edges in `links`.
+// `behind_heap` is true when a heap-allocated container (`List` or `Map`)
+// sits between the containing type and this reference, in which case the
+// edge cannot participate in infinite-size recursion.
+fn validate_type_refs(
+    t: &mut TypeRaw,
+    behind_heap: bool,
+    container: Token,
+    scopes: &mut Scopes,
+    links: &mut Links,
+    imports: &Imports,
+) -> Result<(), ParseError> {
+    match t {
+        TypeRaw::Base(_) => Ok(()),
+        TypeRaw::User(typeref) => match typeref.namespace {
+            Some(ref ns) => match imports.get(ns.as_str()) {
+                Some(doc) => match doc.get(typeref.name.as_str()) {
+                    Some(_) => Ok(()),
+                    None => {
+                        let tr = typeref.name.clone();
+                        Err(parse_error(
+                            tr.line,
+                            tr.col,
+                            ParseErrorType::UnknownIdent(tr),
+                        ))
+                    }
+                },
+                None => Err(parse_error(
+                    ns.line,
+                    ns.col,
+                    ParseErrorType::UnknownNamespace(ns.clone()),
+                )),
+            },
+            None => {
+                let indirection = if behind_heap {
+                    Indirection::Indirect
+                } else {
+                    Indirection::Direct
+                };
+                insert_link(container, typeref, indirection, scopes, links)
+            }
+        },
+        TypeRaw::List(inner) => validate_type_refs(inner, true, container, scopes, links, imports),
+        TypeRaw::Map(k, v) => {
+            validate_type_refs(k, true, container, scopes, links, imports)?;
+            validate_type_refs(v, true, container, scopes, links, imports)
+        }
+        TypeRaw::Array(inner, _) | TypeRaw::Option(inner) => {
+            validate_type_refs(inner, behind_heap, container, scopes, links, imports)
+        }
+    }
 }
 
 // attempt to add association between the type indicated by `start_token` and

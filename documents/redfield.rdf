@@ -5,6 +5,23 @@ message Document {
 	oneofs@2: List<OneOf>,
 	enums@3: List<Enum>,
 	services@4: List<Service>,
+	imports@5: List<Import>,
+}
+
+message DocumentV2 {
+	messages: List<Message>,
+	user_cfg?: Map<string, Service>,
+}
+
+message UserType {
+	// the import that this type is from: refers to the alias if an alias exists, or the name if it doesn't
+	namespace@0?: string,
+	name@1: string,
+}
+
+message Import {
+	name@0: string,
+	alias@1?: string,
 }
 
 message Message {
@@ -13,7 +30,7 @@ message Message {
 		field_number@1: u16,
 		type@2: Type,
 		optional@3: bool,
-		indirection@4: Indirection,
+		requires_indirection@4: bool,
 	}
 	name@0: string,
 	fields@1: List<MessageField>,
@@ -27,7 +44,7 @@ message OneOf {
 		name@0: string,
 		field_number@1: u16,
 		type@2: Type,
-		indirection@3: Indirection,
+		requires_indirection@3: bool,
 	}
 	name@0: string,
 	variants@1: List<OneOfVariant>,
@@ -46,22 +63,16 @@ message Enum {
 	has_unknown@2: bool,
 }
 
-enum Indirection {
-	Direct = 0,
-	Indirect = 1,
-}
-
 message Type {
-	oneof Wrapper {
+	oneof Container {
 		unsized_list@0: null,
 		sized_list@1: u32,
 	}
 	oneof BaseOrUserType {
 		base@0: BaseType,
-		// the name of a user-defined message, oneof, or enum
-		user@1: string,
+		user@1: UserType,
 	}
-	wrappers@0: List<Wrapper>,
+	containers@0: List<Container>,
 	base@1: BaseOrUserType,
 }
 
@@ -95,7 +106,7 @@ message Procedure {
 	verb@0: Verb,
 	name@1: string,
 	// the name of a user-defined message type
-	input@2?: string,	
+	input@2?: UserType,	
  	// the name of a user-defined message type
-	output@3?: string,
+	output@3?: UserType,
 }

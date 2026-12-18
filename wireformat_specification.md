@@ -1,4 +1,11 @@
 # Redfield Encoding Specification
+
+> **STATUS: DEFERRED / DRAFT — NOT CURRENT PLAN.**
+> As of 2025-12, redfield is JSON-only. This binary wire format is retained
+> as a reference for a possible future opt-in binary content type; see
+> `design_notes.md` ("Binary format options") for candidate existing formats
+> (e.g. protobuf wire format) that may be preferred over this custom scheme.
+
 Like protobuf, redfield messages are encoded as Tag-Length(?)-Value. A 16-bit integer encodes the data type and field number. The least-significant four bits encode the value type, and the most significant bits, after being shifted right four bytes, indicates the field number.
 
 `let field_number = tag >> 4;`

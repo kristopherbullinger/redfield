@@ -3,10 +3,10 @@
 This file documents the structure of a redfield schema file using EBNF syntax. 
 |Syntax Item|Meaning|
 |-----------|-------|
-|`X \| Y`          | either X or Y|
-|`(X Y)`         |"X then Y" counts as a single item|
-|`[ X ]`         |option: X zero or one time|
-|`{ X }`         |repetition: X zero or more times|
+|`X \| Y`   | either X or Y|
+|`(X Y)`    |"X then Y" counts as a single item|
+|`[ X ]`    |option: X zero or one time|
+|`{ X }`    |repetition: X zero or more times|
 
 ```
 document = { import_statement } { top_level_definition }
@@ -28,12 +28,28 @@ binary_number = "0b" binary_digit { binary_digit }
 
 ident = ascii_character { ascii_character | ascii_digit | "_" } 
 fullIdent = [ ident "." ] ident
-type = ( list type ) | ( base_type | fullIdent )
-list = "[" [ decimal_number ] "]"
+type = container_type | base_type | fullIdent
+container_type = "List" "<" type ">"
+                | "Array" "<" type "," decimal_number ">"
+                | "Map" "<" type "," type ">"
+                | "Option" "<" type ">"
+
+// `List<T>` is an unsized list, `Array<T, N>` a fixed-size list of N items,
+// `Map<K, V>` an associative array, and `Option<T>` an optional (nullable)
+// value. `Map`'s key type K is restricted to scalar types (string, integer,
+// or bool). The `Name<Args>` form is chosen so that user-defined generics
+// (`Foo<Bar>`) can be added later without a syntax migration; `Array` and
+// `Map` are expected to remain builtins since they require value-level
+// parameters / have target-language constraints.
+//
+// Option rules: `Option<Option<T>>` is invalid; `Option` may not appear in
+// oneof variants (variant presence is already optional); `Option<null>` is
+// invalid. `Option` inside List/Array/Map values is permitted (JSON null
+// elements) unless a target language objects.
 
 message = "message" ident message_body
 message_body = "{" { enum | oneof | message | message_field } "}"
-message_field = ident "@" field_number ( "?" ) ":" type ","
+message_field = ident "@" field_number ":" type ","
 field_number = "0" | ("1"..."9" { ascii_digit })
 
 enum = "enum" ident enum_body
