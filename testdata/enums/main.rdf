@@ -11,7 +11,7 @@ enum Strict {
 }
 
 message Paint {
-	color@1: Color,
-	strict@2: Strict,
-	mix@3: Option<Color>,
+	color@0: Color,
+	strict@1: Strict,
+	mix@2: Option<Color>,
 }

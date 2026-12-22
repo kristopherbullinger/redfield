@@ -7,32 +7,32 @@ enum PrecipType {
 }
 
 message Conditions {
-	temp_f@1: f64,
-	precip_type@2: PrecipType,
+	temp_f@0: f64,
+	precip_type@1: PrecipType,
 }
 
 message DayForecast {
-	day@1: string,
-	high_f@2: f64,
-	low_f@3: f64,
+	day@0: string,
+	high_f@1: f64,
+	low_f@2: f64,
 }
 
 message GetWeather {
-	zipcode@1: string,
-	units@2: Option<string>,
-	days@3: Option<u8>,
+	zipcode@0: string,
+	units@1: Option<string>,
+	days@2: Option<u8>,
 }
 
 message WeatherReport {
-	zipcode@1: string,
-	conditions@2: Conditions,
-	forecast@3: List<DayForecast>,
+	zipcode@0: string,
+	conditions@1: Conditions,
+	forecast@2: List<DayForecast>,
 }
 
 message SubmitFeedback {
-	zipcode@1: string,
-	comment@2: string,
-	rating@3: u8,
+	zipcode@0: string,
+	comment@1: string,
+	rating@2: u8,
 }
 
 service Weather {

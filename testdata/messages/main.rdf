@@ -1,17 +1,17 @@
 message Inner {
-	x@1: i32,
-	y@2: Option<i32>,
+	x@0: i32,
+	y@1: Option<i32>,
 }
 
 message Node {
-	value@1: u32,
-	next@2: Option<Node>,
-	children@3: List<Node>,
+	value@0: u32,
+	next@1: Option<Node>,
+	children@2: List<Node>,
 }
 
 message Outer {
-	inner@1: Inner,
-	deep@2: Option<Inner>,
-	nodes@3: List<Node>,
-	lookup@4: Map<string, Node>,
+	inner@0: Inner,
+	deep@1: Option<Inner>,
+	nodes@2: List<Node>,
+	lookup@3: Map<string, Node>,
 }

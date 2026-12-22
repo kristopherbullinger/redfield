@@ -38,7 +38,7 @@
       }
     },
     {
-      "name": "Array with too few elements is an error",
+      "name": "List<T, N> with too few elements is an error",
       "type": "Ctrs",
       "expect": "error",
       "json": {
@@ -52,7 +52,7 @@
       }
     },
     {
-      "name": "Array with too many elements is an error",
+      "name": "List<T, N> with too many elements is an error",
       "type": "Ctrs",
       "expect": "error",
       "json": {
@@ -92,12 +92,6 @@
         "flags": { "1": "yes" },
         "empty_ok": []
       }
-    },
-    {
-      "name": "duplicate Map keys after stringification are an error",
-      "type": "Ctrs",
-      "expect": "error",
-      "json_raw": "{\"names\":[],\"coords\":[0,0,0],\"matrix\":[[0,0],[0,0]],\"nested\":[],\"lookup\":{\"07\":[],\"7\":[]},\"flags\":{},\"empty_ok\":[]}"
     }
   ]
 }

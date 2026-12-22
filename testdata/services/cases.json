@@ -18,7 +18,7 @@
       "expect": "ok",
       "json": {
         "zipcode": "90210",
-        "conditions": { "temp_f": 72.5, "precip_type": "Rain" },
+        "conditions": { "temp_f": 72.5, "precip_type": 1 },
         "forecast": [
           { "day": "mon", "high_f": 80, "low_f": 60 },
           { "day": "tue", "high_f": 75, "low_f": 55 }

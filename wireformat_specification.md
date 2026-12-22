@@ -1,10 +1,9 @@
 # Redfield Encoding Specification
 
-> **STATUS: DEFERRED / DRAFT — NOT CURRENT PLAN.**
-> As of 2025-12, redfield is JSON-only. This binary wire format is retained
-> as a reference for a possible future opt-in binary content type; see
-> `design_notes.md` ("Binary format options") for candidate existing formats
-> (e.g. protobuf wire format) that may be preferred over this custom scheme.
+> **STATUS: SUPERSEDED — NOT CURRENT PLAN.**
+> Binary support is provided by CBOR (map and positional layouts); see
+> `cbor_specification.md`. This custom wire format is retained for reference
+> only.
 
 Like protobuf, redfield messages are encoded as Tag-Length(?)-Value. A 16-bit integer encodes the data type and field number. The least-significant four bits encode the value type, and the most significant bits, after being shifted right four bytes, indicates the field number.
 
@@ -121,11 +120,11 @@ OneOfs are encoded as a single tag-value pair; unlike messages, the length is im
 OneOfs are encoded as an object with a single field.
 
 ### Lists
-A list is a series of zero or more items. A list's definition may include a size ie `List<u8; 3>`, which indicates that a specific number of items will be present. If a size is specified, it is an error during decoding for the list to have fewer or more values.
+A list is a series of zero or more items. A list's definition may include a size ie `List<u8, 3>`, which indicates that a specific number of items will be present. If a size is specified, it is an error during decoding for the list to have fewer or more values.
 ```
 message Pixel {
-  position_xyz @0: List<f64; 3>,
-  color_rgb @1: List<u8; 3>,
+  position_xyz @0: List<f64, 3>,
+  color_rgb @1: List<u8, 3>,
 }
 ```
 #### Redfield
@@ -145,7 +144,7 @@ An optional message field may be omitted from the encoded form.
 ```
 message PaginatedResult {
   data@0: List<DataItem>,
-  next_token@1?: string, // final page reached when next_token is not present
+  next_token@1: Option<string>, // final page reached when next_token is not present
 }
 ```
 #### Redfield

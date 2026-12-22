@@ -14,7 +14,7 @@ service Weather {
 message GetCurrentWeather {
   // nested definitions are possible in messages and oneofs
   oneof Location {
-    latlong@0: Array<f64, 2>,
+    latlong@0: List<f64, 2>,
     zipcode@1: string,
     city_name@2: string,
   }
@@ -47,7 +47,7 @@ message PointConditions {
 message UserPreferences {
   userid@0: string,
   preferred_units@1: Units,
-  home_location@2: Option<Array<f64, 2>>,
+  home_location@2: Option<List<f64, 2>>,
 }
 ```
 

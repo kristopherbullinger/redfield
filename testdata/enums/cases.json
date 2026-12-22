@@ -1,49 +1,35 @@
 {
   "cases": [
     {
-      "name": "enum variants encode as name strings",
+      "name": "enum variants encode as integer values",
       "type": "Paint",
       "expect": "ok",
-      "json": { "color": "Red", "strict": "Alpha" }
+      "json": { "color": 0, "strict": 0 }
     },
     {
-      "name": "decoders also accept integer values",
+      "name": "enum variant names are not accepted",
       "type": "Paint",
-      "expect": "ok",
-      "json": { "color": 1, "strict": 1 },
-      "canonical": { "color": "Green", "strict": "Beta" }
+      "expect": "error",
+      "json": { "color": "Green", "strict": 1 }
     },
     {
       "name": "unrecognized value is preserved when UNKNOWN is declared",
       "type": "Paint",
       "expect": "ok",
-      "json": { "color": 99, "strict": "Alpha" },
-      "canonical": { "color": 99, "strict": "Alpha" }
+      "json": { "color": 99, "strict": 0 }
     },
     {
-      "name": "unrecognized string is an error",
+      "name": "unrecognized value is an error without UNKNOWN",
       "type": "Paint",
       "expect": "error",
-      "json": { "color": "Purple", "strict": "Alpha" }
-    },
-    {
-      "name": "unrecognized number is an error without UNKNOWN",
-      "type": "Paint",
-      "expect": "error",
-      "json": { "color": "Red", "strict": 5 }
-    },
-    {
-      "name": "unrecognized string is an error without UNKNOWN",
-      "type": "Paint",
-      "expect": "error",
-      "json": { "color": "Red", "strict": "Gamma" }
+      "json": { "color": 0, "strict": 5 }
     },
     {
       "name": "absent Option enum is omitted",
       "type": "Paint",
       "expect": "ok",
-      "json": { "color": "Blue", "strict": "Beta", "mix": null },
-      "canonical": { "color": "Blue", "strict": "Beta" }
+      "json": { "color": 2, "strict": 1, "mix": null },
+      "canonical": { "color": 2, "strict": 1 }
     }
   ]
 }

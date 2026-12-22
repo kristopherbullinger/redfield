@@ -1,10 +1,12 @@
 # Redfield golden test corpus
 
 Cross-language conformance tests for the JSON mapping and HTTP binding
-specs. Each subdirectory is a self-contained fixture:
+specs. CBOR cases (`cbor_specification.md`) are not covered yet; their case
+format is still to be decided.
 
-- `main.rdf` — the schema (entry point; may `import` sibling `.rdf` files
-  in the same directory by stem, e.g. `import dep;` resolves `dep.rdf`)
+Each subdirectory is a self-contained fixture:
+
+- `main.rdf` — the schema (a single self-contained document)
 - `cases.json` — test cases for the message types in the schema
 
 ## Case format
@@ -23,7 +25,7 @@ specs. Each subdirectory is a self-contained fixture:
       "name": "rejected input",
       "type": "MessageName",
       "expect": "error",
-      "json_raw": "{\"dup\":1,\"dup\":2}"
+      "json_raw": "{\"field\":01}"
     }
   ]
 }
@@ -31,14 +33,12 @@ specs. Each subdirectory is a self-contained fixture:
 
 Fields:
 
-- `type` — name of a top-level `message` in `main.rdf` (or an imported
-  file, unqualified names only for v1).
+- `type` — name of a top-level `message` in `main.rdf`.
 - `expect` — `"ok"` or `"error"`.
 - `json` — the input as a JSON value. Use this whenever possible.
 - `json_raw` — the input as an exact JSON *string*. Required when the
-  payload cannot be represented as a JSON value (e.g. duplicate object
-  keys, which most JSON parsers silently collapse) or when the exact
-  lexical form matters.
+  payload cannot be represented as a JSON value or when the exact
+  lexical form matters (e.g. number formatting).
 - `canonical` — for `expect: "ok"` cases, the expected result of
   decode → canonical re-encode. Compared **semantically** (parsed JSON
   with recursively sorted keys), not byte-for-byte. If omitted, `json`
@@ -53,18 +53,19 @@ Fields:
 - `expect: "error"`: decoding must fail. The `name`/`error` fields may
   describe the expected failure but harnesses need not match on them.
 - Canonical encoding rules are in `json_mapping_specification.md`:
-  sorted keys, `Option` fields omitted, enums as strings, `u64`/`i64` as
-  strings, `bytes` as padded base64url, float specials as strings.
+  RFC 8785 (JCS) serialization, `Option` fields omitted, enums as
+  integers, `u64`/`i64` as strings, `bytes` as unpadded base64url, float
+  specials as strings.
 
 ## Coverage
 
 | Fixture | Covers |
 |---|---|
-| `scalars` | all base types, 64-bit ints, float specials, base64url, `null` type |
+| `scalars` | all base types, 64-bit ints, float specials, base64url (padded input accepted, unpadded canonical), `null` type |
 | `optionals` | `Option` presence rules, `Option` in `List`/`Map` |
-| `containers` | `List`, `Array` arity, nested containers, `Map` key types |
+| `containers` | `List`, `List<T, N>` arity, nested containers, `Map` key types |
 | `oneofs` | variant objects, `null` variants, empty/extra-member errors |
-| `enums` | name vs. integer forms, `UNKNOWN` handling |
+| `enums` | integer form, names rejected, `UNKNOWN` handling |
 | `messages` | nesting, recursion, required fields, unknown members |
 | `services` | service + procedure declarations (for HTTP-level tests) |
-| `imports` | namespaced types across files |
+| `imports` | **deferred** — imports are not part of the MVP spec; this fixture is kept for when they return |

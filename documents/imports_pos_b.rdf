@@ -1,9 +1,9 @@
 import imports_pos_a as a;
 
 message Adopt {
-	owner@1: a.Owner,
-	pets@2: List<a.Pet>,
-	maybe@3: Option<a.Pet>,
+	owner@0: a.Owner,
+	pets@1: List<a.Pet>,
+	maybe@2: Option<a.Pet>,
 }
 
 service Shelter {

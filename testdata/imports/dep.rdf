@@ -1,4 +1,4 @@
 message Thing {
-	id@1: u64,
-	label@2: Option<string>,
+	id@0: u64,
+	label@1: Option<string>,
 }

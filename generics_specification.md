@@ -2,7 +2,7 @@
 
 > **STATUS: DRAFT / DEFERRED — NOT CURRENT PLAN.**
 > Generics are designed-for but not yet implemented. The builtin container
-> syntax (`List<T>`, `Array<T, N>`, `Map<K, V>`, `Option<T>`) already uses the
+> syntax (`List<T>`, `List<T, N>`, `Map<K, V>`, `Option<T>`) already uses the
 > `Name<Args>` form so user-defined generics can be added without a syntax
 > migration. This document records the intended design so future work doesn't
 > have to relitigate it.
@@ -49,8 +49,8 @@ oneof Either<L, R> {
 - Nested generic definitions inside a generic body may declare their own
   parameters but may NOT capture the outer definition's parameters (v1
   restriction — avoids implicit parameterization of nested names).
-- `Array`'s size argument is a value, not a type: type parameters may not
-  appear in `Array<T, N>`'s `N` position.
+- A fixed-size `List`'s size argument is a value, not a type: type
+  parameters may not appear in `List<T, N>`'s `N` position.
 
 ## Restrictions (deliberate — do not relax without revisiting this doc)
 
@@ -66,7 +66,7 @@ The following are banned by design:
   are errors everywhere, including inside other generic bodies.
 - **No `Option<Option<T>>`, no `Option` in oneof variants, no
   `Option<null>`** (see `schema_specification.md`).
-- **No type parameters in `Array`'s size position** (it's a value).
+- **No type parameters in `List<T, N>`'s size position** (it's a value).
 - **No nested-type capture of outer parameters** (v1).
 
 ### Finiteness / occurs check (required for non-generic targets)
